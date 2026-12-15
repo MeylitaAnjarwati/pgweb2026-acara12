@@ -1,0 +1,783 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WebGIS Kabupaten Flores Timur</title>
+
+<!-- Leaflet CSS -->
+<link rel="stylesheet"
+href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+<style>
+
+html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    font-family: Arial, sans-serif;
+}
+
+#map {
+    width: 100%;
+    height: 100vh;
+}
+
+
+
+.custom-legend {
+    background: #ffffff;
+    padding: 12px;
+    border: 1px solid #cccccc;
+    border-radius: 7px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.20);
+    font-family: Arial, sans-serif;
+    font-size: 12px;
+}
+
+.legend-title {
+    font-weight: bold;
+    font-size: 14px;
+    margin-bottom: 9px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #dddddd;
+}
+
+
+.boundary-legend {
+    width: 150px;
+    max-width: 320px;
+    max-height: 450px;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 12px;
+}
+
+.boundary-legend .legend-image {
+    display: block;
+    width: 100%;
+    max-width: 290px;
+    height: auto;
+    object-fit: contain;
+}
+
+
+/* LEGENDA JALAN */
+
+.road-legend .legend-image {
+    display: block;
+    max-width: 220px;
+    height: auto;
+}
+
+
+/*  LEGENDA JUMLAH PENDUDUK */
+
+.population-legend {
+    min-width: 230px;
+    line-height: 22px;
+}
+
+.population-item {
+    display: flex;
+    align-items: center;
+    margin: 9px 0;
+    gap: 10px;
+}
+
+.population-symbol {
+    display: inline-block;
+    width: 13px;
+    height: 15px;
+    border-radius: 50%;
+    border: 1px solid rgba(80,0,20,0.45);
+    flex: 0 0 17px;
+}
+
+.population-class-1 {
+    background: #FFE3DD;
+}
+
+.population-class-2 {
+    background: #F26B47;
+}
+
+.population-class-3 {
+    background: #860618;
+}
+
+
+.leaflet-popup-content-wrapper {
+    background: #ffffff;
+    border-radius: 18px;
+    padding: 5px;
+    box-shadow: 0 4px 18px rgba(0,0,0,0.20);
+}
+
+.leaflet-popup-content {
+    margin: 17px 20px;
+    width: 280px !important;
+    font-family: Arial, sans-serif;
+    color: #333333;
+}
+
+.leaflet-popup-tip {
+    background: #ffffff;
+}
+
+.leaflet-popup-close-button {
+    font-size: 20px !important;
+    color: #888888 !important;
+    padding: 8px 10px 0 0 !important;
+}
+
+.leaflet-popup-close-button:hover {
+    color: #333333 !important;
+}
+
+.popup-container {
+    width: 100%;
+    font-size: 16px;
+    line-height: 1.55;
+}
+
+.popup-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 5px;
+    margin-bottom: 2px;
+}
+
+.popup-label {
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+.popup-value {
+    font-weight: normal;
+    overflow-wrap: anywhere;
+}
+
+.popup-kecamatan {
+    font-weight: normal;
+}
+
+.popup-coordinates {
+    display: block;
+}
+
+
+
+@media (max-width: 480px) {
+
+    .leaflet-popup-content {
+        width: 260px !important;
+        margin: 15px;
+    }
+
+    .popup-container {
+        font-size: 14px;
+    }
+
+    .boundary-legend {
+        width: 220px;
+    }
+
+}
+
+</style>
+</head>
+
+<body>
+
+<div id="map"></div>
+
+<!-- Leaflet JavaScript -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+
+
+
+const geoserverBase =
+    "http://localhost:8080/geoserver";
+
+const workspace = "pgweb";
+
+const boundaryLayerName =
+    workspace + ":batas_kecamatan";
+
+const roadLayerName =
+    workspace + ":jalan";
+
+const boundaryWmsURL =
+    geoserverBase + "/" + workspace + "/wms";
+
+const roadWmsURL =
+    geoserverBase + "/" + workspace + "/wms";
+
+
+
+const floresTimurBounds = L.latLngBounds(
+    [-8.75, 122.30],
+    [-8.00, 123.60]
+);
+
+const map = L.map("map", {
+    zoomControl: true
+}).fitBounds(floresTimurBounds);
+
+
+
+
+const osm = L.tileLayer(
+    "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+    {
+        maxZoom: 19,
+        attribution:
+        "&copy; OpenStreetMap contributors"
+    }
+).addTo(map);
+
+
+
+
+const wmsOptions = {
+    version: "1.1.1",
+    transparent: true,
+    format: "image/png"
+};
+
+
+// Batas kecamatan
+const boundaryLayer = L.tileLayer.wms(
+    boundaryWmsURL,
+    {
+        ...wmsOptions,
+        layers: boundaryLayerName,
+        opacity: 0.85
+    }
+).addTo(map);
+
+
+// Jalan
+const roadLayer = L.tileLayer.wms(
+    roadWmsURL,
+    {
+        ...wmsOptions,
+        layers: roadLayerName
+    }
+);
+
+
+
+
+const dataPenduduk = [
+
+    {
+        kecamatan: "Adonara",
+        longitude: 123.182219,
+        latitude: -8.264616,
+        luas: 0.004643,
+        jumlah_penduduk: 12590
+    },
+
+    {
+        kecamatan: "Adonara Barat",
+        longitude: 123.094410,
+        latitude: -8.306786,
+        luas: 0.006747,
+        jumlah_penduduk: 14101
+    },
+
+    {
+        kecamatan: "Adonara Tengah",
+        longitude: 123.153407,
+        latitude: -8.316412,
+        luas: 0.003128,
+        jumlah_penduduk: 14301
+    },
+
+    {
+        kecamatan: "Adonara Timur",
+        longitude: 123.175418,
+        latitude: -8.361220,
+        luas: 0.006928,
+        jumlah_penduduk: 31645
+    },
+
+    {
+        kecamatan: "Demon Pagong",
+        longitude: 122.853069,
+        latitude: -8.383343,
+        luas: 0.006367,
+        jumlah_penduduk: 5117
+    },
+
+    {
+        kecamatan: "Ile Boleng",
+        longitude: 123.268397,
+        latitude: -8.366508,
+        luas: 0.003905,
+        jumlah_penduduk: 18727
+    },
+
+    {
+        kecamatan: "Ile Bura",
+        longitude: 122.793921,
+        latitude: -8.541289,
+        luas: 0.008715,
+        jumlah_penduduk: 15426
+    },
+
+    {
+        kecamatan: "Ile Mandiri",
+        longitude: 122.960631,
+        latitude: -8.279648,
+        luas: 0.005716,
+        jumlah_penduduk: 12409
+    },
+
+    {
+        kecamatan: "Kelubagolit",
+        longitude: 123.232672,
+        latitude: -8.283552,
+        luas: 0.003875,
+        jumlah_penduduk: 13561
+    },
+
+    {
+        kecamatan: "Larantuka",
+        longitude: 122.941152,
+        latitude: -8.330921,
+        luas: 0.004802,
+        jumlah_penduduk: 41696
+    },
+
+    {
+        kecamatan: "Lewolema",
+        longitude: 122.908325,
+        latitude: -8.268209,
+        luas: 0.006857,
+        jumlah_penduduk: 14762
+    },
+
+    {
+        kecamatan: "Solor Barat",
+        longitude: 122.933682,
+        latitude: -8.530361,
+        luas: 0.009961,
+        jumlah_penduduk: 11836
+    },
+
+    {
+        kecamatan: "Solor Selatan",
+        longitude: 122.995465,
+        latitude: -8.488697,
+        luas: 0.002560,
+        jumlah_penduduk: 7769
+    },
+
+    {
+        kecamatan: "Solor Timur",
+        longitude: 123.093035,
+        latitude: -8.453968,
+        luas: 0.005411,
+        jumlah_penduduk: 17134
+    },
+
+    {
+        kecamatan: "Tanjung Bunga",
+        longitude: 122.859016,
+        latitude: -8.149776,
+        luas: 0.020374,
+        jumlah_penduduk: 14990
+    },
+
+    {
+        kecamatan: "Titehena",
+        longitude: 122.772397,
+        latitude: -8.391381,
+        luas: 0.012532,
+        jumlah_penduduk: 13577
+    },
+
+    {
+        kecamatan: "Witihama",
+        longitude: 123.282766,
+        latitude: -8.289440,
+        luas: 0.005743,
+        jumlah_penduduk: 18694
+    },
+
+    {
+        kecamatan: "Wotan Ulumando",
+        longitude: 123.051376,
+        latitude: -8.370189,
+        luas: 0.006870,
+        jumlah_penduduk: 13652
+    },
+
+    {
+        kecamatan: "Wulanggitang",
+        longitude: 122.711443,
+        latitude: -8.529756,
+        luas: 0.018419,
+        jumlah_penduduk: 15262
+    }
+
+];
+
+
+
+
+function getPopulationColor(jumlah) {
+
+    if (jumlah < 15000) {
+        return "#FFE3DD";
+    }
+
+    else if (jumlah <= 30000) {
+        return "#F26B47";
+    }
+
+    else {
+        return "#860618";
+    }
+
+}
+
+
+
+function formatNumber(value, decimals = 0) {
+
+    return Number(value).toLocaleString("id-ID", {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
+    });
+
+}
+
+
+
+
+function escapeHTML(value) {
+
+    return String(value ?? "-").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[char]);
+
+}
+
+
+
+const populationLayer = L.featureGroup();
+
+dataPenduduk.forEach(function(data) {
+
+    // Warna berdasarkan jumlah penduduk
+    const warna = getPopulationColor(
+        data.jumlah_penduduk
+    );
+
+
+    // Membuat simbol titik
+    const marker = L.circleMarker(
+        [data.latitude, data.longitude],
+        {
+            radius: 4,
+            color: "#831843",
+            weight: 1.2,
+            opacity: 1,
+            fillColor: warna,
+            fillOpacity: 1
+        }
+    );
+
+
+    const popupContent = `
+
+        <div class="popup-container">
+
+            <div class="popup-row">
+                <span class="popup-label">
+                    Kecamatan:
+                </span>
+
+                <span class="popup-value popup-kecamatan">
+                    ${escapeHTML(data.kecamatan)}
+                </span>
+            </div>
+
+
+            <div class="popup-row">
+                <span class="popup-label">
+                    Luas:
+                </span>
+
+                <span class="popup-value">
+                    ${formatNumber(data.luas, 6)}
+                </span>
+            </div>
+
+
+            <div class="popup-row">
+                <span class="popup-label">
+                    Jumlah Penduduk:
+                </span>
+
+                <span class="popup-value">
+                    ${formatNumber(data.jumlah_penduduk)} jiwa
+                </span>
+            </div>
+
+
+            <div class="popup-row">
+                <span class="popup-label">
+                    Koordinat:
+                </span>
+
+                <span class="popup-value popup-coordinates">
+                    ${formatNumber(data.latitude, 6)},
+                    ${formatNumber(data.longitude, 6)}
+                </span>
+            </div>
+
+        </div>
+
+    `;
+
+
+    marker.bindPopup(
+        popupContent,
+        {
+            maxWidth: 380,
+            closeButton: true,
+            autoPan: true
+        }
+    );
+
+
+    marker.addTo(populationLayer);
+
+});
+
+
+populationLayer.addTo(map);
+
+
+
+function getLegendURL(wmsURL, layerName) {
+
+    const params = new URLSearchParams({
+
+        SERVICE: "WMS",
+        VERSION: "1.0.0",
+        REQUEST: "GetLegendGraphic",
+        FORMAT: "image/png",
+        LAYER: layerName
+
+    });
+
+    return wmsURL + "?" + params.toString();
+
+}
+
+
+
+const boundaryLegend = L.control({
+    position: "bottomleft"
+});
+
+boundaryLegend.onAdd = function() {
+
+    const div = L.DomUtil.create(
+        "div",
+        "custom-legend boundary-legend"
+    );
+
+    const legendURL = getLegendURL(
+        boundaryWmsURL,
+        boundaryLayerName
+    );
+
+    div.innerHTML = `
+
+        <div class="legend-title">
+            Legenda Batas Kecamatan Flores Timur
+        </div>
+
+        <img
+            class="legend-image"
+            src="${legendURL}"
+            alt="Legenda batas kecamatan"
+        >
+
+    `;
+
+    L.DomEvent.disableClickPropagation(div);
+    L.DomEvent.disableScrollPropagation(div);
+
+    return div;
+
+};
+
+boundaryLegend.addTo(map);
+
+
+
+
+const roadLegend = L.control({
+    position: "topleft"
+});
+
+roadLegend.onAdd = function() {
+
+    const div = L.DomUtil.create(
+        "div",
+        "custom-legend road-legend"
+    );
+
+    const legendURL = getLegendURL(
+        roadWmsURL,
+        roadLayerName
+    );
+
+    div.innerHTML = `
+
+        <div class="legend-title">
+            Legenda Jalan
+        </div>
+
+        <img
+            class="legend-image"
+            src="${legendURL}"
+            alt="Legenda jalan"
+        >
+
+    `;
+
+    L.DomEvent.disableClickPropagation(div);
+
+    return div;
+
+};
+
+roadLegend.addTo(map);
+
+
+
+const populationLegend = L.control({
+    position: "bottomright"
+});
+
+populationLegend.onAdd = function() {
+
+    const div = L.DomUtil.create(
+        "div",
+        "custom-legend population-legend"
+    );
+
+    div.innerHTML = `
+
+        <div class="legend-title">
+            Jumlah Penduduk Flores Timur
+        </div>
+
+        <div class="population-item">
+            <span class="population-symbol population-class-1"></span>
+            <span>Kurang dari 15.000 jiwa</span>
+        </div>
+
+        <div class="population-item">
+            <span class="population-symbol population-class-2"></span>
+            <span>15.000 - 30.000 jiwa</span>
+        </div>
+
+        <div class="population-item">
+            <span class="population-symbol population-class-3"></span>
+            <span>Lebih dari 30.000 jiwa</span>
+        </div>
+
+    `;
+
+    L.DomEvent.disableClickPropagation(div);
+
+    return div;
+
+};
+
+populationLegend.addTo(map);
+
+
+
+
+const baseMaps = {
+    "OpenStreetMap": osm
+};
+
+const overlayMaps = {
+
+    "Batas Kecamatan Flores Timur": boundaryLayer,
+
+    "Jalan Flores Timur": roadLayer,
+
+    "Jumlah Penduduk": populationLayer
+
+};
+
+L.control.layers(
+    baseMaps,
+    overlayMaps,
+    {
+        collapsed: false
+    }
+).addTo(map);
+
+
+
+
+boundaryLayer.on("tileerror", function(e) {
+
+    console.error(
+        "Layer batas kecamatan gagal dimuat:",
+        e
+    );
+
+});
+
+roadLayer.on("tileerror", function(e) {
+
+    console.error(
+        "Layer jalan gagal dimuat:",
+        e
+    );
+
+});
+
+
+
+
+console.log(
+    "WebGIS Flores Timur berhasil dijalankan."
+);
+
+console.log(
+    "Jumlah titik kecamatan:",
+    dataPenduduk.length
+);
+
+console.log(
+    "Popup menggunakan data lokal JavaScript."
+);
+
+</script>
+
+</body>
+</html>
